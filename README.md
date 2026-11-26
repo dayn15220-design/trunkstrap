@@ -37,7 +37,7 @@ redesigned as a native GTK4/libadwaita app for the Caelestia desktop.
 ## Install / Run (Arch Linux)
 
 ```sh
-git clone https://github.com/YOUR_NAME/trunkstrap.git
+git clone https://github.com/dayn15220-design/trunkstrap.git
 cd trunkstrap
 python3 trunkstrap.py
 ```
