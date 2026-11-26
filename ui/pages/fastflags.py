@@ -59,7 +59,7 @@ def rebuild_rows(app):
             break
         app.flags_box.remove(child)
 
-    fflags = app.cfg.get("fflags", {})
+    fflags = app.user_flags  # source of truth
     all_specs = [(s[0], s[1], s[2], s[3], s[4]) for s in flags_db.FLAGS]
     all_specs += [(s[0], s[1], s[2] + " *", s[3], s[4]) for s in flags_db.EXPERIMENTAL]
     app.flag_rows = []
@@ -76,6 +76,26 @@ def rebuild_rows(app):
             row = FlagRow(spec, fflags, app.on_flag_changed)
             app.flag_rows.append(row)
             c.append(row.box)
+
+    db_names = {s[0] for s in flags_db.FLAGS} | {s[0] for s in flags_db.EXPERIMENTAL}
+    customs = [k for k in fflags if k not in db_names]
+    if customs:
+        cc = widgets.card(app.flags_box, "Custom (persisted)")
+        for name in customs:
+            v = fflags[name]
+            r = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            r.append(widgets.lbl(name, "name", wrap=True))
+            r.set_hexpand(True)
+            w = widgets.switch(bool(v)) if isinstance(v, bool) else \
+                widgets.lbl(str(v), "mono")
+            if isinstance(v, bool):
+                w.connect("notify::active", lambda sw, nm=name: app.on_flag_changed(nm, sw.get_active()))
+            r.append(w)
+            delb = Gtk.Button(label="DEL")
+            delb.add_css_class("warn")
+            delb.connect("clicked", lambda *_x, nm=name: app.remove_custom_flag(nm))
+            r.append(delb)
+            cc.append(r)
 
 
 def build(app):

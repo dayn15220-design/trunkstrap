@@ -7,6 +7,7 @@ from gi.repository import Gtk, Adw, Gdk
 
 from core import config as core_config
 from core import gbs as gbs_core, overlay, profiles
+from core import store as flag_store
 from core.flags_db import PRESETS
 from ui import widgets
 from ui.pages import home, fastflags, global_settings, mods, behaviour, about
@@ -25,6 +26,8 @@ class TrunkStrapApp(Adw.Application):
     def __init__(self):
         super().__init__(application_id="com.trunkist.trunkstrap")
         self.cfg = core_config.load()
+        self.user_flags = flag_store.load()  # source of truth — Sober can't touch this
+        self.cfg.setdefault("fflags", {}).update(self.user_flags)
         self.flag_rows = []
         self.behaviour_widgets = {}
 
@@ -45,6 +48,8 @@ class TrunkStrapApp(Adw.Application):
         return r.returncode == 0
 
     def on_flag_changed(self, name, value):
+        self.user_flags[name] = value
+        flag_store.save(self.user_flags)  # AUTO-PERSIST on every change
         self.cfg.setdefault("fflags", {})[name] = value
 
     def apply_fflags(self):
@@ -75,23 +80,32 @@ class TrunkStrapApp(Adw.Application):
             self.say("Custom flag: enter a name")
             return
         if ftype == "bool":
-            self.cfg.setdefault("fflags", {})[name] = (value.lower() == "true")
+            self.user_flags[name] = (value.lower() == "true")
         elif ftype == "int":
             try:
-                self.cfg.setdefault("fflags", {})[name] = int(value or 0)
+                self.user_flags[name] = int(value or 0)
             except ValueError:
                 self.say("Custom flag: int needs a number")
                 return
         else:
-            self.cfg.setdefault("fflags", {})[name] = value
-        core_config.save(self.cfg)
-        self.say(f"Custom flag {name} added ✓")
+            self.user_flags[name] = value
+        flag_store.save(self.user_flags)
+        self.cfg.setdefault("fflags", {}).update(self.user_flags)
+        self.say(f"Custom flag {name} added + PERSISTED ✓")
+
+    def remove_custom_flag(self, name):
+        self.user_flags.pop(name, None)
+        flag_store.save(self.user_flags)
+        self.cfg.setdefault("fflags", {}).pop(name, None)
+        self.say(f"Custom flag {name} removed")
 
     def import_json_flags(self, raw):
         try:
             data = json.loads(raw or "{}")
             if not isinstance(data, dict):
                 raise ValueError("must be an object")
+            self.user_flags.update(data)
+            flag_store.save(self.user_flags)
             self.cfg.setdefault("fflags", {}).update(data)
         except Exception as e:
             self.say(f"JSON import error: {e}")
@@ -188,9 +202,11 @@ class TrunkStrapApp(Adw.Application):
         self.say(f"Profile [{name}] deleted")
 
     def save_and_launch(self, b):
+        # Re-apply the user flags (Sober strips them from its config on exit)
+        self.cfg["fflags"] = dict(self.user_flags)
         core_config.save(self.cfg)
         core_config.launch_roblox()
-        self.say("Saved + launched")
+        self.say("Flags re-applied from storage + launched 🚀")
 
     def refresh_overlay(self):
         files = overlay.list_files()
