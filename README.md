@@ -15,6 +15,8 @@ redesigned as a native GTK4/libadwaita app for the Caelestia desktop.
 ![lang](https://img.shields.io/badge/code-Python%20%2B%20GTK4-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
+![demo](demo.gif)
+
 ## Features
 
 - **FastFlags editor** — only flags from the official Roblox allowlist
