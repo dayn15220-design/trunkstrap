@@ -6,10 +6,10 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, Gdk
 
 from core import config as core_config
-from core import gbs, overlay, profiles
+from core import gbs as gbs_core, overlay, profiles
 from core.flags_db import PRESETS
 from ui import widgets
-from ui.pages import home, fastflags, gbs, mods, behaviour, about
+from ui.pages import home, fastflags, global_settings, mods, behaviour, about
 
 NAV = [
     ("go-home", "Home", "home"),
@@ -101,8 +101,16 @@ class TrunkStrapApp(Adw.Application):
 
     def apply_cap(self):
         core_config.kill_roblox()
-        ok, msg = gbs.write_cap(int(self.cap_entry.get_value()))
-        self.say(("GBS: " + msg) if ok else ("GBS error: " + msg))
+        try:
+            before = gbs_core.read_cap()
+            ok, msg = gbs_core.write_cap(int(self.cap_entry.get_value()))
+            after = gbs_core.read_cap()
+            line = f"GBS write: {msg} | before: {before} | now: {after}"
+        except Exception as e:
+            line = f"GBS error: {e}"
+        if hasattr(self, "gbs_status"):
+            self.gbs_status.set_text(line)
+        self.say(line)
 
     def reset_cap(self, b):
         core_config.kill_roblox()
@@ -214,7 +222,7 @@ class TrunkStrapApp(Adw.Application):
         builders = [
             ("go-home", "Home", "home", home),
             ("starred", "FastFlags", "fastflags", fastflags),
-            ("media-playback-start", "Global Settings", "gbs", gbs),
+            ("media-playback-start", "Global Settings", "gbs", global_settings),
             ("application-x-addon", "Mods", "mods", mods),
             ("preferences-other", "Behaviour", "behaviour", behaviour),
             ("help-about", "About", "about", about),

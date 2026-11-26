@@ -46,7 +46,14 @@ def palette() -> dict:
     out["cardBg"] = out.get("surfaceContainer", out["surface"])
     out["cardBorder"] = out.get("outlineVariant", out["outline"])
     out["border"] = out["cardBorder"]
-    out["accent"] = out.get("primary", out["surfaceTint"])
+    accent = out.get("primary", out["surfaceTint"])
+    # clamp: on a dark UI the accent must not be too light (white-on-white bug)
+    r, g, b = (int(accent[i:i+2], 16) / 255 for i in (0, 2, 4))
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    if lum > 0.45:
+        k = 0.45 / lum
+        accent = "".join(f"{min(255, int(int(accent[i:i+2], 16) * k)):02x}" for i in (0, 2, 4))
+    out["accent"] = accent
     out["onAccent"] = out.get("onPrimary", out["appBg"])
     out["text"] = out.get("onSurface", "cdd6f4")
     out["subtext"] = out.get("onSurfaceVariant", "a6adc8")
